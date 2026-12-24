@@ -271,6 +271,10 @@ Public Module SelfTest
         If photo IsNot Nothing Then page_.Reveal(photo)
         page_.Results.RefreshForTest()
         Pause(600)
+        Dim opening = Stopwatch.StartNew()
+        While All(Of PreviewPane)(f).First().IsLoading AndAlso opening.Elapsed.TotalSeconds < 30
+            Pause(100)
+        End While
         Check(tag & "preview of a photo", Not All(Of PreviewPane)(f).First().StateForTest().StartsWith("no picture"), All(Of PreviewPane)(f).First().StateForTest())
         Picture(f, tag & "3-results")
         For Each x In shown.Where(Function(y) y.Name <> photo?.Name).GroupBy(Function(y) y.Ext).Select(Function(g) g.First()).ToList()
