@@ -32,7 +32,7 @@ Public Class RecoverPage
     Public Event Finished(job As ScanJob)
 
     Public Sub New()
-        MyBase.New(Tr("Recover files"), Tr("LostTrace only reads the drive you search."))
+        MyBase.New(Tr("Recover files"), Tr("ByteRelic only reads the drive you search."))
         Dim open_ As New FlatButton(Tr("Open a disk copy..."), Look.Normal, "copy"), again As New FlatButton(Tr("Refresh"))
         AddHandler open_.Click, Sub()
                                     Dim f = Shell.PickImage(FindForm())

@@ -14,7 +14,7 @@ Public Class AppSettings
 
     Private Shared _current As AppSettings
     ''' <summary>The tests and the screenshots use their own folder.</summary>
-    Public Shared Property DataFolder As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LostTrace")
+    Public Shared Property DataFolder As String = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ByteRelic")
 
     Public Shared ReadOnly Property Current As AppSettings
         Get

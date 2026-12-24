@@ -19,14 +19,14 @@ Public Class UpdateInfo
 End Class
 
 ''' <summary>
-''' Self-update from GitHub Releases: downloads LostTrace-win-x64.zip by its exact name (never the Setup), checks it against
-''' SHA256SUMS.txt of the same release, and swaps LostTrace.exe after LostTrace closes.
+''' Self-update from GitHub Releases: downloads ByteRelic-win-x64.zip by its exact name (never the Setup), checks it against
+''' SHA256SUMS.txt of the same release, and swaps ByteRelic.exe after ByteRelic closes.
 ''' </summary>
 Public Module Updater
-    Public Const Repo As String = "polemarxos/LostTrace"
-    Public Const ZipName As String = "LostTrace-win-x64.zip"
+    Public Const Repo As String = "polemarxos/ByteRelic"
+    Public Const ZipName As String = "ByteRelic-win-x64.zip"
     Public ReadOnly ReleasesPage As String = "https://github.com/" & Repo & "/releases"
-    ''' <summary>Found when LostTrace started, or by the button in Settings.</summary>
+    ''' <summary>Found when ByteRelic started, or by the button in Settings.</summary>
     Public Property Available As UpdateInfo
     Public Event Found()
 
@@ -37,7 +37,7 @@ Public Module Updater
 
     Private Function Client() As HttpClient
         Dim c As New HttpClient() With {.Timeout = TimeSpan.FromMinutes(10)}
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("LostTrace/" & CurrentVersion().ToString())
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("ByteRelic/" & CurrentVersion().ToString())
         c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json")
         Return c
     End Function
@@ -127,39 +127,39 @@ Public Module Updater
         Dim found As New List(Of String)
         Using z = ZipFile.OpenRead(zip)
             For Each e In z.Entries
-                If e.Name.Equals("LostTrace.exe", StringComparison.OrdinalIgnoreCase) Then
+                If e.Name.Equals("ByteRelic.exe", StringComparison.OrdinalIgnoreCase) Then
                     e.ExtractToFile(Path.Combine(folder, e.Name & ".new"), True)
                     found.Add(e.Name)
                 End If
             Next
         End Using
         File.Delete(zip)
-        If Not found.Contains("LostTrace.exe", StringComparer.OrdinalIgnoreCase) Then Throw New InvalidDataException(Tr("The download could not be checked, so it was not used."))
+        If Not found.Contains("ByteRelic.exe", StringComparer.OrdinalIgnoreCase) Then Throw New InvalidDataException(Tr("The download could not be checked, so it was not used."))
         Return folder
     End Function
 
-    ''' <summary>After LostTrace exits: replaces its files (retrying while they are still in use) and starts the new one.</summary>
+    ''' <summary>After ByteRelic exits: replaces its files (retrying while they are still in use) and starts the new one.</summary>
     Public Sub ApplyAndRestart(folder As String)
         Dim sys = Environment.SystemDirectory, app = AppContext.BaseDirectory
         Dim lines = {
             "@echo off",
             "set /a n=0",
             ":retry",
-            """%LT_PING%"" -n 3 127.0.0.1 >nul",
-            "move /y ""%LT_NEW%\LostTrace.exe.new"" ""%LT_APP%\LostTrace.exe"" >nul 2>&1 || goto again",
+            """%BR_PING%"" -n 3 127.0.0.1 >nul",
+            "move /y ""%BR_NEW%\ByteRelic.exe.new"" ""%BR_APP%\ByteRelic.exe"" >nul 2>&1 || goto again",
             "goto ok",
             ":again",
             "set /a n+=1",
             "if %n% lss 30 goto retry",
             ":ok",
-            "start """" ""%LT_APP%\LostTrace.exe"" --updated"}
+            "start """" ""%BR_APP%\ByteRelic.exe"" --updated"}
         Dim script = Path.Combine(folder, "swap.cmd")
         File.WriteAllLines(script, lines, Text.Encoding.ASCII)
         Dim psi As New ProcessStartInfo(Path.Combine(sys, "cmd.exe"), "/d /c """ & script & """") With {.CreateNoWindow = True, .UseShellExecute = False, .WorkingDirectory = sys}
         ' paths go in environment variables: a .cmd file is read in the OEM code page and would break non-ASCII folder names
-        psi.Environment("LT_PING") = Path.Combine(sys, "ping.exe")
-        psi.Environment("LT_NEW") = folder.TrimEnd("\"c)
-        psi.Environment("LT_APP") = app.TrimEnd("\"c)
+        psi.Environment("BR_PING") = Path.Combine(sys, "ping.exe")
+        psi.Environment("BR_NEW") = folder.TrimEnd("\"c)
+        psi.Environment("BR_APP") = app.TrimEnd("\"c)
         Process.Start(psi)
     End Sub
 End Module

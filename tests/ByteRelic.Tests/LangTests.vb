@@ -11,7 +11,7 @@ Public Class LangTests
 
     ''' <summary>Every text in the code has a Greek one with the same placeholders, and no Greek one is left over.</summary>
     <Fact> Public Sub EveryTextIsTranslated()
-        Dim app = Path.Combine(Here(), "..", "..", "LostTrace")
+        Dim app = Path.Combine(Here(), "..", "..", "ByteRelic")
         Dim used = Directory.GetFiles(app, "*.vb", SearchOption.AllDirectories).Where(Function(f) Not f.Contains(Path.DirectorySeparatorChar & "obj" & Path.DirectorySeparatorChar)).
             SelectMany(Function(f) Regex.Matches(File.ReadAllText(f), "\bTr\(""((?:[^""]|"""")*)""").Select(Function(m) m.Groups(1).Value.Replace("""""", """"))).ToHashSet()
         Dim table = Lang.GreekTable()

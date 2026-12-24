@@ -1,6 +1,6 @@
 <img src="docs/icon.png" width="96" alt="">
 
-# LostTrace
+# ByteRelic
 
 Recovers deleted files on Windows, in Greek and English. VB.NET (.NET 10), light and dark theme. Windows 10 or 11, 64-bit; runs as administrator, because it reads disks directly. It only reads the drive that is searched.
 
@@ -23,8 +23,8 @@ Every file is checked before it is listed: whether other files use its place, wh
 ## Build
 
 ```
-dotnet test tests/LostTrace.Tests
-dotnet publish LostTrace -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+dotnet test tests/ByteRelic.Tests
+dotnet publish ByteRelic -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
 `tests/images` holds small disk images with deleted files; `tests/make_images.py` makes them (Linux, needs ntfs-3g, mtools and exfat-fuse).

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1
+- New name: ByteRelic
+
 ## 0.2.0
 - Preview on the right: pictures (also WebP, SVG, HEIC and camera raw), video with Play, sound with Play, first page of a PDF, text of Office documents, list of a zip. Read straight from the disk, without temporary files
 - Shows what is left of a damaged picture; a click enlarges it

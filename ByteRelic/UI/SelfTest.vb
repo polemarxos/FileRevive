@@ -8,8 +8,8 @@ Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
-''' LostTrace.exe --selftest folder image [known-files-folder]: uses the real windows on a disk copy, looks for cut-off texts, and
-''' saves pictures of every screen. LostTrace.exe --selftest folder drive X: known-files-folder searches a real drive.
+''' ByteRelic.exe --selftest folder image [known-files-folder]: uses the real windows on a disk copy, looks for cut-off texts, and
+''' saves pictures of every screen. ByteRelic.exe --selftest folder drive X: known-files-folder searches a real drive.
 ''' </summary>
 Public Module SelfTest
 
@@ -106,7 +106,7 @@ Public Module SelfTest
         Application.DoEvents()
         Audit(f, name)
         ' where a window cannot draw itself into a picture (Wine), a script outside takes it from the screen
-        If Environment.GetEnvironmentVariable("LOSTTRACE_TEST_SCREEN") <> "" Then
+        If Environment.GetEnvironmentVariable("BYTERELIC_TEST_SCREEN") <> "" Then
             Dim mark = Path.Combine(_out, "now.txt"), w = Stopwatch.StartNew()
             f.Location = Point.Empty
             f.Activate()

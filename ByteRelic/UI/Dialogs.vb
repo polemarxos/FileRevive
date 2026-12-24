@@ -9,7 +9,7 @@ Public Class DialogBase
     Private ReadOnly _width As Integer
 
     Public Sub New(title As String, width_ As Integer)
-        Text = "LostTrace"
+        Text = "ByteRelic"
         AutoScaleMode = AutoScaleMode.None
         FormBorderStyle = FormBorderStyle.FixedDialog
         MaximizeBox = False

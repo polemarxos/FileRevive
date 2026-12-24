@@ -16,7 +16,7 @@ Public Class MainForm
     Private _updateTop As Integer
 
     Public Sub New()
-        Text = "LostTrace"
+        Text = "ByteRelic"
         AutoScaleMode = AutoScaleMode.None
         Icon = Theme.AppIcon(32)
         StartPosition = FormStartPosition.CenterScreen
@@ -43,7 +43,7 @@ Public Class MainForm
         _side = New Panel With {.Dock = DockStyle.Left, .BackColor = Theme.SideBack}
 
         Dim logo As New PictureBox With {.Image = Theme.AppIcon(64).ToBitmap(), .SizeMode = PictureBoxSizeMode.Zoom, .Bounds = New Rectangle(Px(20), Px(22), Px(40), Px(40))}
-        Dim name_ As New SideLabel("LostTrace", New Font("Segoe UI Semibold", 14.0F * Theme.Extra), Color.White) With {.Location = New Point(Px(70), Px(20))}
+        Dim name_ As New SideLabel("ByteRelic", New Font("Segoe UI Semibold", 14.0F * Theme.Extra), Color.White) With {.Location = New Point(Px(70), Px(20))}
         Dim sub_ As New SideLabel(Tr("File recovery"), Theme.Small, Theme.SideMuted) With {.Location = New Point(Px(70), Px(20) + name_.Height)}
         _side.Controls.AddRange({logo, name_, sub_})
         Dim recover As New RecoverPage(), history As New HistoryPage(), copy_ As New CopyPage(), settings_ As New SettingsPage()
@@ -99,7 +99,7 @@ Public Class MainForm
     End Sub
 
     Private Sub Restart(folder As String)
-        If PageBusy() OrElse Not AskDialog.Ask(Me, Tr("Update now?"), Tr("LostTrace closes and starts again in a few seconds. The results of the last search are not kept."), Tr("Update"), Tr("Cancel")) Then Return
+        If PageBusy() OrElse Not AskDialog.Ask(Me, Tr("Update now?"), Tr("ByteRelic closes and starts again in a few seconds. The results of the last search are not kept."), Tr("Update"), Tr("Cancel")) Then Return
         Log.Write("Updating to " & Updater.Available?.Version?.ToString())
         Updater.ApplyAndRestart(folder)
         Close()
@@ -149,7 +149,7 @@ Public Class MainForm
 
     Friend Sub ChangeLook()
         If PageBusy() OrElse DirectCast(_pages(0), RecoverPage).HasResults Then
-            AskDialog.Tell(Me, Tr("One moment"), Tr("The new look appears the next time you start LostTrace, so that the results of your search are not lost."))
+            AskDialog.Tell(Me, Tr("One moment"), Tr("The new look appears the next time you start ByteRelic, so that the results of your search are not lost."))
             Return
         End If
         Lang.Init(AppSettings.Current.Language)
