@@ -8,6 +8,56 @@ Imports Xunit
 
 ''' <summary>Searches small disk images whose files were written and deleted by real drivers (see make_images.py).</summary>
 Public Class RecoveryTests
+    ''' <summary>Behaves like a drive of Windows: refuses everything that is not whole sectors, and can have bad ones.</summary>
+    Private Class StrictDisk
+        Inherits SectorSource
+        Private ReadOnly _data As Byte()
+        Private ReadOnly _badSector As Long
+        Public Sub New(data As Byte(), sector As Integer, Optional badSector As Long = -1)
+            _data = data
+            SectorSize = sector
+            _badSector = badSector
+        End Sub
+        Public Overrides ReadOnly Property Length As Long
+            Get
+                Return _data.Length
+            End Get
+        End Property
+        Protected Overrides Function Raw(offset As Long, buffer As Byte(), count As Integer) As Integer
+            If offset Mod SectorSize <> 0 OrElse count Mod SectorSize <> 0 OrElse count <= 0 Then Throw New InvalidOperationException($"not whole sectors: {offset}, {count}")
+            If _badSector >= 0 AndAlso offset <= _badSector * SectorSize AndAlso offset + count > _badSector * SectorSize Then Return -1
+            Dim n = CInt(Math.Max(0, Math.Min(count, _data.Length - offset)))
+            Array.Copy(_data, offset, buffer, 0, n)
+            Return n
+        End Function
+    End Class
+
+    <Theory> <InlineData("ntfs.img", 512, False)> <InlineData("ntfs.img", 4096, True)> <InlineData("formatted.img", 512, True)> <InlineData("fat32.img", 512, True)> <InlineData("exfat.img", 4096, False)>
+    Public Sub LikeARealDrive(name As String, sector As Integer, deep As Boolean)
+        Dim image = Unpack(name), data = File.ReadAllBytes(image)
+        File.Delete(image)
+        Using job As New ScanJob(New StrictDisk(data, sector), New ScanOptions With {.Deep = deep})
+            job.Run(CancellationToken.None)
+            Dim got = job.Files().Where(Function(f) f.State <> State.Lost).Select(AddressOf HashOf).ToHashSet()
+            Assert.Empty(Wanted(name).Where(Function(h) Not got.Contains(h)))
+        End Using
+    End Sub
+
+    <Fact> Public Sub OnlyTheBadSectorIsLost()
+        Dim data(999423) As Byte, r As New Random(3)
+        r.NextBytes(data)
+        For Each sector In {512, 4096}
+            Dim disk As New StrictDisk(data, sector, 100), want = DirectCast(data.Clone(), Byte())
+            Array.Clear(want, 100 * sector, sector)
+            Assert.Equal(want, disk.Read(0, data.Length))
+            Assert.Equal(CLng(sector), disk.BadBytes)
+            For i = 1 To 500
+                Dim at = r.Next(data.Length), n = r.Next(1, 20000), part = disk.Read(at, n)
+                Assert.Equal(want.AsSpan(at, Math.Min(n, data.Length - at)).ToArray(), part)
+            Next
+        Next
+    End Sub
+
     Private Shared Function Images(<CallerFilePath> Optional file_ As String = "") As String
         Return Path.Combine(Path.GetDirectoryName(file_), "..", "images")
     End Function

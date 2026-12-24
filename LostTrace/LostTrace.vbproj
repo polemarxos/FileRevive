@@ -13,7 +13,7 @@
     <RemoveIntegerChecks>true</RemoveIntegerChecks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Product>LostTrace</Product>
     <Description>LostTrace - recovers deleted files</Description>
     <NoWarn>$(NoWarn);WFO1000;BC42358</NoWarn>

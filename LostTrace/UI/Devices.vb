@@ -27,7 +27,7 @@ End Class
 
 ''' <summary>A drive or disk of Windows, opened for reading only.</summary>
 Public Class RawDevice
-    Inherits BlockSource
+    Inherits SectorSource
 
     <DllImport("kernel32.dll", CharSet:=CharSet.Unicode, SetLastError:=True)>
     Friend Shared Function CreateFile(name As String, access As UInteger, share As UInteger, security As IntPtr, creation As UInteger, flags As UInteger, template As IntPtr) As SafeFileHandle
@@ -46,7 +46,6 @@ Public Class RawDevice
     Private ReadOnly _handle As SafeFileHandle
     Private ReadOnly _length As Long
     Private ReadOnly _lock As New Object()
-    Private _bad As Long
 
     Public Sub New(path As String, name_ As String)
         Name = name_
@@ -84,65 +83,21 @@ Public Class RawDevice
             Return _length
         End Get
     End Property
-    Public Overrides ReadOnly Property BadBytes As Long
-        Get
-            Return _bad
-        End Get
-    End Property
-
     ''' <summary>One read of whole sectors; -1 when the disk reports an error.</summary>
-    Private Function Raw(offset As Long, buffer As Byte(), count As Integer) As Integer
+    Protected Overrides Function Raw(offset As Long, buffer As Byte(), count As Integer) As Integer
         Dim position = 0L, n = 0, pin = GCHandle.Alloc(buffer, GCHandleType.Pinned)
         Try
             SyncLock _lock
                 If Not SetFilePointerEx(_handle, offset, position, 0) Then Return -1
-                Return If(ReadFile(_handle, pin.AddrOfPinnedObject(), count, n, IntPtr.Zero), n, -1)
+                If ReadFile(_handle, pin.AddrOfPinnedObject(), count, n, IntPtr.Zero) Then Return n
+                Dim code = Marshal.GetLastWin32Error()
+                ' unplugged: that is not a bad sector
+                If {21, 55, 433, 1006, 1167, 1617}.Contains(code) Then Throw New IOException(New Win32Exception(code).Message)
+                Return -1
             End SyncLock
         Finally
             pin.Free()
         End Try
-    End Function
-
-    Public Overrides Function ReadAt(offset As Long, buffer As Byte(), index As Integer, count As Integer) As Integer
-        If offset < 0 OrElse offset >= _length OrElse count <= 0 Then Return 0
-        count = CInt(Math.Min(count, _length - offset))
-        Dim first = offset \ SectorSize * SectorSize, last = Math.Min(_length, (offset + count + SectorSize - 1) \ SectorSize * SectorSize)
-        If index = 0 AndAlso first = offset AndAlso last = offset + count Then Return Careful(first, buffer, count)
-        Dim whole(CInt(last - first) - 1) As Byte, n = Careful(first, whole, whole.Length), usable = CInt(Math.Max(0, Math.Min(count, n - (offset - first))))
-        Array.Copy(whole, CInt(offset - first), buffer, index, usable)
-        Return usable
-    End Function
-
-    ''' <summary>When a large read fails, smaller ones find the bad sectors; only those become zeros.</summary>
-    Private Function Careful(offset As Long, buffer As Byte(), count As Integer) As Integer
-        Dim n = Raw(offset, buffer, count)
-        If n = count Then Return n
-        Dim done = Math.Max(0, n) \ SectorSize * SectorSize, step_ = 65536
-        While done < count
-            Dim want = Math.Min(step_, count - done), small(want - 1) As Byte
-            Dim got = Raw(offset + done, small, want)
-            If got = want Then
-                Array.Copy(small, 0, buffer, done, want)
-                done += want
-            ElseIf want > SectorSize Then
-                For i = 0 To want - 1 Step SectorSize
-                    Dim one(SectorSize - 1) As Byte, size = Math.Min(SectorSize, want - i)
-                    If Raw(offset + done + i, one, SectorSize) = SectorSize Then
-                        Array.Copy(one, 0, buffer, done + i, size)
-                    Else
-                        Array.Clear(buffer, done + i, size)
-                        _bad += size
-                    End If
-                Next
-                done += want
-            Else
-                Array.Clear(buffer, done, want)
-                _bad += want
-                done += want
-            End If
-            If _handle.IsClosed Then Return done
-        End While
-        Return count
     End Function
 
     Public Overrides Sub Dispose()

@@ -53,6 +53,63 @@ Public MustInherit Class BlockSource
     End Sub
 End Class
 
+''' <summary>
+''' A disk that can only be read in whole sectors. Turns any read into such reads, and finds the bad sectors when a large
+''' read fails; only those become zeros.
+''' </summary>
+Public MustInherit Class SectorSource
+    Inherits BlockSource
+    Private _bad As Long
+
+    ''' <summary>One read of whole sectors; -1 when the disk reports an error.</summary>
+    Protected MustOverride Function Raw(offset As Long, buffer As Byte(), count As Integer) As Integer
+
+    Public Overrides ReadOnly Property BadBytes As Long
+        Get
+            Return _bad
+        End Get
+    End Property
+
+    ' in VB "a \ b * c" means "a \ (b * c)": the brackets are needed
+    Private Function Down(place As Long) As Long
+        Return (place \ SectorSize) * SectorSize
+    End Function
+
+    Public Overrides Function ReadAt(offset As Long, buffer As Byte(), index As Integer, count As Integer) As Integer
+        If offset < 0 OrElse offset >= Length OrElse count <= 0 Then Return 0
+        count = CInt(Math.Min(count, Length - offset))
+        Dim first = Down(offset), last = Down(offset + count + SectorSize - 1)
+        If index = 0 AndAlso first = offset AndAlso last = offset + count Then Return Careful(first, buffer, count)
+        Dim whole(CInt(last - first) - 1) As Byte, n = Careful(first, whole, whole.Length), usable = CInt(Math.Max(0, Math.Min(count, n - (offset - first))))
+        If usable > 0 Then Array.Copy(whole, CInt(offset - first), buffer, index, usable)
+        Return usable
+    End Function
+
+    Private Function Careful(offset As Long, buffer As Byte(), count As Integer) As Integer
+        Dim n = Raw(offset, buffer, count)
+        If n = count Then Return n
+        Dim done = CInt(Down(Math.Max(0, n)))
+        While done < count
+            Dim want = Math.Min(65536, count - done), small(want - 1) As Byte
+            If Raw(offset + done, small, want) = want Then
+                Array.Copy(small, 0, buffer, done, want)
+            Else
+                For i = 0 To want - 1 Step SectorSize
+                    Dim one(SectorSize - 1) As Byte
+                    If Raw(offset + done + i, one, SectorSize) = SectorSize Then
+                        Array.Copy(one, 0, buffer, done + i, SectorSize)
+                    Else
+                        Array.Clear(buffer, done + i, SectorSize)
+                        _bad += SectorSize
+                    End If
+                Next
+            End If
+            done += want
+        End While
+        Return count
+    End Function
+End Class
+
 ''' <summary>A disk copy (.img, .dd, .raw, .001) made by this or another program.</summary>
 Public Class ImageSource
     Inherits BlockSource
