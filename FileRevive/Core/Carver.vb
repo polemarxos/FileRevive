@@ -155,17 +155,21 @@ Public Module Carver
     End Function
 
     Private Function Png(r As Reader, at As Long) As Carved
-        Dim p = at + 8, first = True
+        Dim p = at + 8, first = True, before = p
         While True
             Dim h = r.Take(p, 8)
             If h.Length < 8 Then Return Nothing
             Dim n = B32(h, 0)
             For i = 4 To 7
-                If Not ((h(i) >= 65 AndAlso h(i) <= 90) OrElse (h(i) >= 97 AndAlso h(i) <= 122)) Then Return If(first, Nothing, Done(p - at, "png", False))
+                If Not ((h(i) >= 65 AndAlso h(i) <= 90) OrElse (h(i) >= 97 AndAlso h(i) <= 122)) Then
+                    ' a damaged piece can claim any length: a huge one that leads nowhere is not believed
+                    Return If(first, Nothing, Done(If(p - before > 50000000, before + 50000000, p) - at, "png", False))
+                End If
             Next
             If first AndAlso Not Has(h, 4, "IHDR") Then Return Nothing
             If n > &H7FFFFFFF Then Return Nothing
             first = False
+            before = p
             p += 12 + n
             If Has(h, 4, "IEND") Then Return Done(p - at, "png", True)
         End While

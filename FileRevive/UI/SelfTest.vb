@@ -280,6 +280,7 @@ Public Module SelfTest
                 Pause(100)
             Loop While pane.IsLoading AndAlso w.Elapsed.TotalSeconds < 30
             _lines.Add("      preview " & x.Ext & ": " & pane.StateForTest() & " " & PreviewLoader.LastProblem)
+            If x.Name = "By the sea.mp4" Then Check(tag & "no strip under a video", pane.StateForTest().StartsWith("640x360"), pane.StateForTest())
             PreviewLoader.LastProblem = ""
             If look = 1 AndAlso language_ = "en" OrElse x.Ext = "mp4" Then Picture(f, tag & "4-preview-" & x.Ext)
         Next

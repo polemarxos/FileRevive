@@ -120,6 +120,8 @@ Friend Class MediaReader
     Private ReadOnly _stream As Stream
     Private ReadOnly _index As Integer
     Private _width, _height, _stride, _rotation As Integer
+    ''' <summary>The part of a frame that is meant to be seen: codecs work in blocks and leave a strip at the edges (1080 lines come as 1088).</summary>
+    Private _seen As Rectangle
     Private Shared _started As Boolean
     Public ReadOnly Property Duration As TimeSpan
 
@@ -195,15 +197,33 @@ Friend Class MediaReader
             ' RGB without a stated direction is stored from the bottom up
             _stride = If(Slot(Of GetInt)(type, 7)(type, Stride, value) >= 0 AndAlso value <> 0, value, -_width * 4)
             _rotation = If(Slot(Of GetInt)(type, 7)(type, Rotation, value) >= 0, value, _rotation)
+            _seen = New Rectangle(0, 0, _width, _height)
+            Crop(type)
         Finally
             Free(type)
         End Try
         ' the direction phones write down is in the original type of the stream
-        If _rotation = 0 AndAlso Slot(Of GetNative)(_reader, 5)(_reader, _index, 0, type) >= 0 Then
-            If Slot(Of GetInt)(type, 7)(type, Rotation, value) >= 0 Then _rotation = value
+        If Slot(Of GetNative)(_reader, 5)(_reader, _index, 0, type) >= 0 Then
+            If _rotation = 0 AndAlso Slot(Of GetInt)(type, 7)(type, Rotation, value) >= 0 Then _rotation = value
+            If _seen.Width = _width AndAlso _seen.Height = _height Then
+                Crop(type)
+                If Slot(Of GetLong)(type, 8)(type, FrameSize, size) >= 0 Then
+                    Dim w = CInt(size >> 32), h = CInt(size And &H7FFFFFFF)
+                    If w > 0 AndAlso h > 0 AndAlso w <= _seen.Width AndAlso h <= _seen.Height AndAlso _width - w < 32 AndAlso _height - h < 32 Then _seen = New Rectangle(_seen.X, _seen.Y, w, h)
+                End If
+            End If
             Free(type)
         End If
     End Sub
+    ''' <summary>Reads the visible area that a type of video states, when it fits in the frame.</summary>
+    Private Sub Crop(type As IntPtr)
+        Dim b(15) As Byte, n = 0
+        If Slot(Of GetBlob)(type, 15)(type, Aperture, b, 16, n) < 0 OrElse n <> 16 Then Return
+        Dim r As New Rectangle(BitConverter.ToInt16(b, 2), BitConverter.ToInt16(b, 6), BitConverter.ToInt32(b, 8), BitConverter.ToInt32(b, 12))
+        If r.X >= 0 AndAlso r.Y >= 0 AndAlso r.Width > 0 AndAlso r.Height > 0 AndAlso r.Width <= _width - r.X AndAlso r.Height <= _height - r.Y Then _seen = r
+    End Sub
+    Private Delegate Function GetBlob(me_ As IntPtr, ByRef key As Guid, <Out> value As Byte(), size As Integer, ByRef length As Integer) As Integer
+    Private Shared ReadOnly Aperture As New Guid("d7388766-18fe-48c6-a177-ee894867c8c4")
     Private Delegate Function GetNative(me_ As IntPtr, stream As Integer, index As Integer, ByRef type As IntPtr) As Integer
 
     Public Function Seek(at As TimeSpan) As Boolean
@@ -257,12 +277,12 @@ Friend Class MediaReader
                                      If row < _width * 4 Then Return
                                      Dim first = If(_stride < 0, data + row * (_height - 1), data)
                                      Using full As New Bitmap(_width, _height, If(_stride < 0, -row, row), PixelFormat.Format32bppRgb, first)
-                                         Dim k = Math.Min(1.0, limit / Math.Max(_width, _height))
-                                         result = New Bitmap(Math.Max(1, CInt(_width * k)), Math.Max(1, CInt(_height * k)), PixelFormat.Format32bppRgb)
+                                         Dim k = Math.Min(1.0, limit / Math.Max(_seen.Width, _seen.Height))
+                                         result = New Bitmap(Math.Max(1, CInt(_seen.Width * k)), Math.Max(1, CInt(_seen.Height * k)), PixelFormat.Format32bppRgb)
                                          Using g = Graphics.FromImage(result)
                                              g.InterpolationMode = Drawing2D.InterpolationMode.Bilinear
                                              g.PixelOffsetMode = Drawing2D.PixelOffsetMode.Half
-                                             g.DrawImage(full, 0, 0, result.Width, result.Height)
+                                             g.DrawImage(full, New Rectangle(0, 0, result.Width, result.Height), _seen, GraphicsUnit.Pixel)
                                          End Using
                                      End Using
                                  End Sub) Then Return Nothing

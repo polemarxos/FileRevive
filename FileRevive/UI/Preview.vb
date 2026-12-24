@@ -41,7 +41,10 @@ Friend Module PreviewLoader
             If f.Ext = "svg" Then
                 shown = Svg(f)
             ElseIf Pictures.Contains(f.Ext) Then
-                shown = Picture(All(f))
+                ' a found picture can claim a size far beyond its real end; its beginning is enough to show it
+                Dim part = f.Size > 100000000
+                shown = Picture(If(part, f.Head(100000000), All(f)))
+                If part AndAlso shown IsNot Nothing AndAlso shown.Note <> "" Then shown.Note = Tr("Very large file: only its first part is shown.")
             ElseIf RawPhotos.Contains(f.Ext) Then
                 shown = Embedded(f)
                 If shown Is Nothing Then shown = ByWindows(f)

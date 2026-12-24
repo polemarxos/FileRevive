@@ -9,6 +9,7 @@ Partial Public Module Lang
         {"Parts of it may be wrong or missing.", "Κάποια κομμάτια μπορεί να λείπουν ή να είναι λάθος."},
         {"Too damaged to show. These are its first bytes:", "Πολύ χαλασμένο για προβολή. Αυτά είναι τα πρώτα του bytes:"},
         {"Windows cannot show this one: it is damaged, or a codec is missing. These are its first bytes:", "Τα Windows δεν μπορούν να το δείξουν: είναι χαλασμένο ή λείπει κάποιο codec. Αυτά είναι τα πρώτα του bytes:"},
+        {"Very large file: only its first part is shown.", "Πολύ μεγάλο αρχείο: φαίνεται μόνο το πρώτο του μέρος."},
         {"A part of the picture is missing.", "Λείπει ένα μέρος της εικόνας."},
         {"Page 1 of {0}", "Σελίδα 1 από {0}"},
         {"{0} files inside:", "Περιέχει {0} αρχεία:"},
