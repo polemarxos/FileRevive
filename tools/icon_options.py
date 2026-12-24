@@ -1,4 +1,4 @@
-"""Draws 20 numbered icon options into docs/icon-options.png; `icon_options.py N` makes LostTrace/app.ico from option N."""
+"""Draws 20 numbered icon options into docs/icon-options.png; `icon_options.py N` makes FileRevive/app.ico from option N."""
 import io, math, sys, glob, cairosvg
 from PIL import Image, ImageDraw, ImageFont
 def lg(i,a,b): return f'<linearGradient id="{i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>'

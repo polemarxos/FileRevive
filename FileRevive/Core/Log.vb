@@ -1,7 +1,7 @@
 Imports System.IO
 
 ''' <summary>
-''' Tiny file logger: %AppData%\ByteRelic\app.log (rotated at 1 MB). Only errors and actions that change something are
+''' Tiny file logger: %AppData%\FileRevive\app.log (rotated at 1 MB). Only errors and actions that change something are
 ''' written, so the app does not write to the disk all the time.
 ''' </summary>
 Public Module Log
@@ -38,7 +38,7 @@ Public Module Log
     End Function
 
     ''' <summary>
-    ''' The log for a bug report: a header (ByteRelic and Windows versions) and the last part of the log (at most
+    ''' The log for a bug report: a header (FileRevive and Windows versions) and the last part of the log (at most
     ''' maxChars, the newest lines), so it can be pasted into a message.
     ''' </summary>
     Public Function ForReport(Optional maxChars As Integer = 60000) As String
@@ -60,7 +60,7 @@ Public Module Log
             Dim nl As Integer = text.IndexOf(ControlChars.Lf)
             If nl >= 0 Then text = "..." & Environment.NewLine & text.Substring(nl + 1)
         End If
-        Dim header As String = "ByteRelic " & GetType(Log).Assembly.GetName().Version.ToString(3) & " | " & Environment.OSVersion.VersionString &
+        Dim header As String = "FileRevive " & GetType(Log).Assembly.GetName().Version.ToString(3) & " | " & Environment.OSVersion.VersionString &
                                " | " & If(Environment.Is64BitOperatingSystem, "64-bit", "32-bit") & " | " & Globalization.CultureInfo.CurrentUICulture.Name &
                                " | " & DateTime.Now.ToString("yyyy-MM-dd HH:mm")
         Return header & Environment.NewLine & If(text.Trim() = "", "(the log is empty)", text.TrimEnd())

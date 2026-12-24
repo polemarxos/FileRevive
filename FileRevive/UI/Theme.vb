@@ -18,7 +18,7 @@ Public Module Theme
     Public Property IsDark As Boolean
     Private _scale As Single = 0
     ''' <summary>The self-test looks at the windows at 150 % and 200 % too, without changing Windows' own setting.</summary>
-    Friend ReadOnly Extra As Single = If(Single.TryParse(Environment.GetEnvironmentVariable("BYTERELIC_TEST_SCALE"), Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, Nothing), Single.Parse(Environment.GetEnvironmentVariable("BYTERELIC_TEST_SCALE"), Globalization.CultureInfo.InvariantCulture), 1.0F)
+    Friend ReadOnly Extra As Single = If(Single.TryParse(Environment.GetEnvironmentVariable("FILEREVIVE_TEST_SCALE"), Globalization.NumberStyles.Float, Globalization.CultureInfo.InvariantCulture, Nothing), Single.Parse(Environment.GetEnvironmentVariable("FILEREVIVE_TEST_SCALE"), Globalization.CultureInfo.InvariantCulture), 1.0F)
 
     Public Sub Init(setting As Integer)
         IsDark = setting = 2 OrElse (setting = 0 AndAlso WindowsIsDark())

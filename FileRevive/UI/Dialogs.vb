@@ -9,7 +9,7 @@ Public Class DialogBase
     Private ReadOnly _width As Integer
 
     Public Sub New(title As String, width_ As Integer)
-        Text = "ByteRelic"
+        Text = "FileRevive"
         AutoScaleMode = AutoScaleMode.None
         FormBorderStyle = FormBorderStyle.FixedDialog
         MaximizeBox = False

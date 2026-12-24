@@ -4,7 +4,7 @@ Imports System.Linq
 
 ''' <summary>The parts of the self-update that need no network: versions and the checksum list.</summary>
 Public Module UpdateLogic
-    ''' <summary>"1.2.3", "v1.2.3" or "ByteRelic 1.2.3" to a version; 0.0.0 when there is none.</summary>
+    ''' <summary>"1.2.3", "v1.2.3" or "FileRevive 1.2.3" to a version; 0.0.0 when there is none.</summary>
     Public Function ParseVersion(tag As String) As Version
         Dim m = Text.RegularExpressions.Regex.Match(If(tag, ""), "(\d+)\.(\d+)(?:\.(\d+))?")
         If Not m.Success Then Return New Version(0, 0, 0)

@@ -52,7 +52,7 @@ Public Class RawDevice
         _handle = CreateFile(path, GenericRead, 7, IntPtr.Zero, 3, 0, IntPtr.Zero)
         If _handle.IsInvalid Then
             Dim code = Marshal.GetLastWin32Error()
-            Throw New IOException(If(code = 5, Tr("Windows did not allow reading {0}. Start ByteRelic as administrator.", name_), New Win32Exception(code).Message))
+            Throw New IOException(If(code = 5, Tr("Windows did not allow reading {0}. Start FileRevive as administrator.", name_), New Win32Exception(code).Message))
         End If
         Dim geometry = Ask(_handle, &H700A0UI, Nothing, 256)          ' IOCTL_DISK_GET_DRIVE_GEOMETRY_EX
         If geometry IsNot Nothing AndAlso U32(geometry, 20) >= 512 AndAlso U32(geometry, 20) <= 65536 Then SectorSize = CInt(U32(geometry, 20))

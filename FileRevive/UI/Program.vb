@@ -17,7 +17,7 @@ Public Module Program
     End Function
 
     ''' <summary>Sent by a second start of the app: the first one shows its window.</summary>
-    Public ReadOnly ShowMessage As Integer = RegisterWindowMessage("ByteRelic_Show")
+    Public ReadOnly ShowMessage As Integer = RegisterWindowMessage("FileRevive_Show")
 
     <STAThread>
     Public Function Main(args As String()) As Integer
@@ -28,7 +28,7 @@ Public Module Program
         If args.Length >= 2 AndAlso args(0) = "--selftest" Then Return SelfTest.Run(args(1), args.Skip(2).ToArray())
 
         Dim first As Boolean
-        Using single_ As New Mutex(True, "ByteRelic_SingleInstance", first)
+        Using single_ As New Mutex(True, "FileRevive_SingleInstance", first)
             If Not first Then
                 AllowSetForegroundWindow(-1)
                 PostMessage(New IntPtr(&HFFFF), ShowMessage, IntPtr.Zero, IntPtr.Zero)      ' to all windows; only ours knows it
@@ -39,11 +39,11 @@ Public Module Program
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException)
             Lang.Init(AppSettings.Current.Language)
             Theme.Init(AppSettings.Current.Theme)
-            Log.Write("Started ByteRelic " & Updater.CurrentVersion().ToString())
+            Log.Write("Started FileRevive " & Updater.CurrentVersion().ToString())
             Dim form As New MainForm()
             If args.Length > 0 AndAlso File.Exists(args(0)) Then AddHandler form.Shown, Sub() form.OpenImage(args(0))
             If args.Contains("--updated") Then
-                AddHandler form.Shown, Sub() form.BeginInvoke(Sub() AskDialog.Tell(form, Tr("ByteRelic is updated"), Tr("You now have version {0}.", Updater.CurrentVersion().ToString())))
+                AddHandler form.Shown, Sub() form.BeginInvoke(Sub() AskDialog.Tell(form, Tr("FileRevive is updated"), Tr("You now have version {0}.", Updater.CurrentVersion().ToString())))
             ElseIf AppSettings.Current.CheckUpdates Then
                 AddHandler form.Shown, Sub() Updater.CheckQuietly()
             End If

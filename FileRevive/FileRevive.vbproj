@@ -4,18 +4,18 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <RootNamespace>ByteRelic</RootNamespace>
-    <AssemblyName>ByteRelic</AssemblyName>
-    <StartupObject>ByteRelic.Program</StartupObject>
+    <RootNamespace>FileRevive</RootNamespace>
+    <AssemblyName>FileRevive</AssemblyName>
+    <StartupObject>FileRevive.Program</StartupObject>
     <MyType>Empty</MyType>
     <OptionStrict>On</OptionStrict>
     <!-- numbers from damaged disks may be anything; ranges are checked where they are used -->
     <RemoveIntegerChecks>true</RemoveIntegerChecks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>0.2.1</Version>
-    <Product>ByteRelic</Product>
-    <Description>ByteRelic - recovers deleted files</Description>
+    <Version>1.0.0</Version>
+    <Product>FileRevive</Product>
+    <Description>FileRevive - recovers deleted files</Description>
     <NoWarn>$(NoWarn);WFO1000;BC42358</NoWarn>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>

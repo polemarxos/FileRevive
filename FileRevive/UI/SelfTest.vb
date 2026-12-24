@@ -8,8 +8,8 @@ Imports System.Threading.Tasks
 Imports System.Windows.Forms
 
 ''' <summary>
-''' ByteRelic.exe --selftest folder image [known-files-folder]: uses the real windows on a disk copy, looks for cut-off texts, and
-''' saves pictures of every screen. ByteRelic.exe --selftest folder drive X: known-files-folder searches a real drive.
+''' FileRevive.exe --selftest folder image [known-files-folder]: uses the real windows on a disk copy, looks for cut-off texts, and
+''' saves pictures of every screen. FileRevive.exe --selftest folder drive X: known-files-folder searches a real drive.
 ''' </summary>
 Public Module SelfTest
 
@@ -93,6 +93,10 @@ Public Module SelfTest
                         _lines.Add("      " & f.Method.ToString() & " " & f.State.ToString() & " " & f.Folder & "\" & f.Name & " " & f.Size & " " & f.DeletedAt.ToString() & If(want.ContainsKey(h), " = original", ""))
                     End Using
                 Next
+                If Environment.GetEnvironmentVariable("FILEREVIVE_EXPECT_SNAPSHOT") <> "" Then
+                    Dim old = job.Files().Where(Function(f) f.Method = Method.Snapshot).ToList()
+                    Check("files from a snapshot of Windows", want.Values.All(Function(n) old.Any(Function(f) f.Name = n AndAlso f.Folder = "Docs\Old")), old.Count.ToString())
+                End If
                 For Each d In job.History.Take(40)
                     _lines.Add("      journal " & d.Time.ToString("u") & " " & d.Folder & "\" & d.Name)
                 Next
@@ -106,7 +110,7 @@ Public Module SelfTest
         Application.DoEvents()
         Audit(f, name)
         ' where a window cannot draw itself into a picture (Wine), a script outside takes it from the screen
-        If Environment.GetEnvironmentVariable("BYTERELIC_TEST_SCREEN") <> "" Then
+        If Environment.GetEnvironmentVariable("FILEREVIVE_TEST_SCREEN") <> "" Then
             Dim mark = Path.Combine(_out, "now.txt"), w = Stopwatch.StartNew()
             f.Location = Point.Empty
             f.Activate()

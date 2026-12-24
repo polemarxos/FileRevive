@@ -1,4 +1,4 @@
-﻿; Inno Setup for ByteRelic. The app reads disks directly, so it always runs as administrator and is installed for all users.
+﻿; Inno Setup for FileRevive. The app reads disks directly, so it always runs as administrator and is installed for all users.
 ; It updates itself with the zip of a release, never with this Setup.
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -9,20 +9,20 @@
 
 [Setup]
 AppId={{7C1F0B52-9D3E-4B7A-8E46-2A5D90F3C61B}
-AppName=ByteRelic
+AppName=FileRevive
 AppVersion={#AppVersion}
-AppVerName=ByteRelic {#AppVersion}
+AppVerName=FileRevive {#AppVersion}
 AppPublisher=polemarxos
 AppPublisherURL=https://polemarxos.github.io/
-AppSupportURL=https://github.com/polemarxos/ByteRelic/issues
-DefaultDirName={autopf}\ByteRelic
-DefaultGroupName=ByteRelic
+AppSupportURL=https://github.com/polemarxos/FileRevive/issues
+DefaultDirName={autopf}\FileRevive
+DefaultGroupName=FileRevive
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 OutputDir=..\dist
-OutputBaseFilename=ByteRelic-Setup-{#AppVersion}
-SetupIconFile=..\ByteRelic\app.ico
-UninstallDisplayIcon={app}\ByteRelic.exe
+OutputBaseFilename=FileRevive-Setup-{#AppVersion}
+SetupIconFile=..\FileRevive\app.ico
+UninstallDisplayIcon={app}\FileRevive.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -30,7 +30,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 ; the app holds this while it runs; Setup asks to close it
-AppMutex=ByteRelic_SingleInstance
+AppMutex=FileRevive_SingleInstance
 RestartApplications=no
 
 [Languages]
@@ -49,14 +49,14 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 
 [UninstallDelete]
 ; Files the app made itself (update leftovers, downloaded tools, settings, logs)
-Type: files; Name: "{app}\ByteRelic*.old*"
+Type: files; Name: "{app}\FileRevive*.old*"
 Type: files; Name: "{app}\*.old.exe"
 Type: filesandordirs; Name: "{app}\tools"
 
 [Icons]
-Name: "{group}\ByteRelic"; Filename: "{app}\ByteRelic.exe"
-Name: "{group}\{cm:UninstallProgram,ByteRelic}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\ByteRelic"; Filename: "{app}\ByteRelic.exe"; Tasks: desktopicon
+Name: "{group}\FileRevive"; Filename: "{app}\FileRevive.exe"
+Name: "{group}\{cm:UninstallProgram,FileRevive}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\FileRevive"; Filename: "{app}\FileRevive.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\ByteRelic.exe"; Description: "{cm:LaunchProgram,ByteRelic}"; Flags: nowait postinstall skipifsilent shellexec
+Filename: "{app}\FileRevive.exe"; Description: "{cm:LaunchProgram,FileRevive}"; Flags: nowait postinstall skipifsilent shellexec

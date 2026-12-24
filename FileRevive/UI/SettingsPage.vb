@@ -43,7 +43,7 @@ Public Class SettingsPage
 
         Dim status As New TextLine("", Theme.Bold), notes As New TextLine("", Theme.Small, True)
         Dim check_ As New FlatButton(Tr("Check now")), update_ As New FlatButton(Tr("Update now"), Look.Primary), page_ As New FlatButton(Tr("What is new"))
-        Dim auto_ As New Tick(Tr("Look for a new version when ByteRelic starts"), s.CheckUpdates)
+        Dim auto_ As New Tick(Tr("Look for a new version when FileRevive starts"), s.CheckUpdates)
         Dim buttons As New Row(Nothing, check_, update_, page_)
         _updateCard = New Card(New TextLine(Tr("Updates"), Theme.Section), status, notes, Stack.Spaced(buttons, 4), auto_)
         Dim showUpdate = Sub(text_ As String, color_ As Color)
@@ -82,7 +82,7 @@ Public Class SettingsPage
                                       Try
                                           Dim progress As New Progress(Of Integer)(Sub(p) status.Say(If(p >= 100, Tr("Checking the download..."), Tr("Downloading... {0}%", p)), Theme.Accent))
                                           Dim folder = Await Task.Run(Function() Updater.DownloadAsync(info, progress))
-                                          status.Say(Tr("Ready. ByteRelic closes and starts again."), Theme.Good)
+                                          status.Say(Tr("Ready. FileRevive closes and starts again."), Theme.Good)
                                           _updating = False
                                           RaiseEvent UpdateReady(folder)
                                       Catch ex As Exception

@@ -198,11 +198,11 @@ End Class
 Public Class MethodsPage
     Inherits Page
     Public Sub New()
-        MyBase.New(Tr("Methods"), Tr("How forensic laboratories recover files, and what ByteRelic does."))
+        MyBase.New(Tr("Methods"), Tr("How forensic laboratories recover files, and what FileRevive does."))
         Content.AddAll(
-            Item(Tr("1. Do not touch the original"), Tr("Investigators only read from a disk, and work on a copy with a checksum. ByteRelic opens drives for reading only and can make such a copy (Disk copy).")),
+            Item(Tr("1. Do not touch the original"), Tr("Investigators only read from a disk, and work on a copy with a checksum. FileRevive opens drives for reading only and can make such a copy (Disk copy).")),
             Item(Tr("2. The list of files"), Tr("Deleting only marks an entry as free. On NTFS, FAT and exFAT the entry with the name, the size and the places on the disk often survives, and tiny files are inside the entry itself.")),
-            Item(Tr("3. The emptied Recycle Bin"), Tr("Files in the bin have random names. The small files that hold their real names and folders usually survive the emptying, so ByteRelic puts them together again.")),
+            Item(Tr("3. The emptied Recycle Bin"), Tr("Files in the bin have random names. The small files that hold their real names and folders usually survive the emptying, so FileRevive puts them together again.")),
             Item(Tr("4. The journal of changes"), Tr("NTFS notes every deletion with its time. It shows what existed, even when the file itself is gone (Deletion history).")),
             Item(Tr("5. Snapshots"), Tr("Restore points hold older versions of the drive. Files that existed then and are missing now come back complete, even on an SSD.")),
             Item(Tr("6. Recognising by contents"), Tr("Photos, films, documents and archives have a fixed structure. The deep search follows it through the free space without any list, and steps over places that other files use. Names are lost, but photos are named by the date they were taken.")),

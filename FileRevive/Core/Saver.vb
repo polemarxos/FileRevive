@@ -111,7 +111,7 @@ Public Module Saver
 
     ''' <summary>The list next to the saved files, for Excel: UTF-8 with a mark, separated by semicolons.</summary>
     Public Function WriteReport(saved As List(Of SavedFile), root As String, source As String) As String
-        Dim target = FreeName(Path.Combine(root, "ByteRelic " & Date.Now.ToString("yyyy-MM-dd HH.mm") & ".csv"))
+        Dim target = FreeName(Path.Combine(root, "FileRevive " & Date.Now.ToString("yyyy-MM-dd HH.mm") & ".csv"))
         Dim q = Function(s As String) """" & If(s.Length > 0 AndAlso "=+-@".Contains(s(0)), "'", "") & s.Replace("""", """""") & """"
         Using w As New StreamWriter(target, False, New UTF8Encoding(True))
             w.WriteLine(String.Join(";", {Tr("Name"), Tr("Original folder"), Tr("Size"), Tr("Found by"), Tr("Condition"), Tr("Changed"), Tr("Deleted"), Tr("Saved as"), "SHA-256", Tr("Source"), Tr("Position on the disk"), Tr("Problem")}.Select(q)))

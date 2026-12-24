@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       create_release:
-        description: Publish a release with the version of ByteRelic.vbproj (if it has none yet)
+        description: Publish a release with the version of FileRevive.vbproj (if it has none yet)
         type: boolean
         default: true
 permissions:
@@ -28,17 +28,17 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          $v = ([xml](Get-Content ByteRelic/ByteRelic.vbproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $v = ([xml](Get-Content FileRevive/FileRevive.vbproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version '$v'" }
           "version=$v" >> $env:GITHUB_OUTPUT
           "Version: $v"
       - name: Tests
-        run: dotnet test tests/ByteRelic.Tests -c Release
+        run: dotnet test tests/FileRevive.Tests -c Release
       - name: Build the app
         shell: pwsh
         run: |
           $v = '${{ steps.ver.outputs.version }}'
-          dotnet publish ByteRelic -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none "-p:Version=$v" -o dist/app
+          dotnet publish FileRevive -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none "-p:Version=$v" -o dist/app
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item LICENSE dist/app
           # a clean copy for the release: the checks below put tools and test files next to the exe
@@ -61,9 +61,11 @@ jobs:
           $r = New-Object byte[] 3000000; (New-Object Random 5).NextBytes($r); [IO.File]::WriteAllBytes("$PWD/known/data.bin", $r)
           Copy-Item known/* "V:\Docs\Old"
           Write-VolumeCache V
+          vssadmin create shadow /for=V:
           Remove-Item "V:\Docs\Old" -Recurse -Force
           Write-VolumeCache V
-          $p = Start-Process dist/app/ByteRelic.exe -ArgumentList '--selftest', "$PWD/check/drive", 'drive', 'V:', "$PWD/known" -PassThru
+          $env:FILEREVIVE_EXPECT_SNAPSHOT = '1'
+          $p = Start-Process dist/app/FileRevive.exe -ArgumentList '--selftest', "$PWD/check/drive", 'drive', 'V:', "$PWD/known" -PassThru
           if (-not $p.WaitForExit(600000)) { $p.Kill(); "TIMEOUT" }
           Get-Content check/drive/selftest.txt -Encoding utf8
           exit $p.ExitCode
@@ -72,12 +74,12 @@ jobs:
         shell: pwsh
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "could not change the screen size" }
-          $in = [IO.Compression.GZipStream]::new([IO.File]::OpenRead("$PWD/tests/images/ntfs.img.gz"), [IO.Compression.CompressionMode]::Decompress)
-          $o = [IO.File]::Create("$PWD/sample.img"); $in.CopyTo($o); $o.Close(); $in.Close()
+          $in = [IO.Compression.GZipStream]::new([IO.File]::OpenRead("$PWD/tests/images/demo.img.gz"), [IO.Compression.CompressionMode]::Decompress)
+          $o = [IO.File]::Create("$PWD/demo.img"); $in.CopyTo($o); $o.Close(); $in.Close()
           $bad = 0
           foreach ($scale in '1', '1.5', '2') {
-            $env:BYTERELIC_TEST_SCALE = $scale
-            $p = Start-Process dist/app/ByteRelic.exe -ArgumentList '--selftest', "$PWD/check/scale-$scale", "$PWD/sample.img" -PassThru
+            $env:FILEREVIVE_TEST_SCALE = $scale
+            $p = Start-Process dist/app/FileRevive.exe -ArgumentList '--selftest', "$PWD/check/scale-$scale", "$PWD/demo.img" -PassThru
             if (-not $p.WaitForExit(420000)) { $p.Kill(); "TIMEOUT"; $bad = 1 }
             Get-Content "check/scale-$scale/selftest.txt" -Encoding utf8
             if ($p.ExitCode) { $bad = 1 }
@@ -87,11 +89,11 @@ jobs:
         shell: pwsh
         run: |
           $v = '${{ steps.ver.outputs.version }}'
-          Compress-Archive -Path dist/clean/* -DestinationPath dist/ByteRelic-win-x64.zip
+          Compress-Archive -Path dist/clean/* -DestinationPath dist/FileRevive-win-x64.zip
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer\ByteRelic.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer\FileRevive.iss
           if ($LASTEXITCODE) { throw "Inno Setup failed" }
-          $files = @(Get-Item dist/ByteRelic-win-x64.zip) + @(Get-Item "dist/ByteRelic-Setup-$v.exe") + @(Get-Item dist/clean/ByteRelic.exe)
+          $files = @(Get-Item dist/FileRevive-win-x64.zip) + @(Get-Item "dist/FileRevive-Setup-$v.exe") + @(Get-Item dist/clean/FileRevive.exe)
           $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
           Get-Content dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
@@ -104,19 +106,19 @@ jobs:
             check/**/*.log
       - uses: actions/upload-artifact@v4
         with:
-          name: ByteRelic-win-x64
+          name: FileRevive-win-x64
           path: dist/clean
       - uses: actions/upload-artifact@v4
         with:
           name: release
           path: |
-            dist/ByteRelic-win-x64.zip
-            dist/ByteRelic-Setup-*.exe
+            dist/FileRevive-win-x64.zip
+            dist/FileRevive-Setup-*.exe
             dist/SHA256SUMS.txt
 
   release:
     needs: build
-    # a new version in ByteRelic.vbproj is released by itself; an existing one is left alone
+    # a new version in FileRevive.vbproj is released by itself; an existing one is left alone
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.create_release)
     runs-on: ubuntu-latest
     permissions:
@@ -130,7 +132,7 @@ jobs:
           V: ${{ needs.build.outputs.version }}
         run: |
           if gh release view "$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Version $V is released already. Raise <Version> in ByteRelic.vbproj for a new one."
+            echo "Version $V is released already. Raise <Version> in FileRevive.vbproj for a new one."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -148,8 +150,8 @@ jobs:
           set -euo pipefail
           awk -v v="$V" '/^## /{ if (found) exit; if ($2 == v) { found = 1; next } } found' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "- Bug fixes and improvements" > notes.md
-          printf '\n---\n\n**Download:** `ByteRelic-Setup-%s.exe` (installer, recommended) or `ByteRelic-win-x64.zip` (portable: unzip and run ByteRelic.exe). No .NET needed.\n' "$V" >> notes.md
-          for f in dist/ByteRelic-win-x64.zip "dist/ByteRelic-Setup-$V.exe" dist/SHA256SUMS.txt; do [ -s "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
+          printf '\n---\n\n**Download:** `FileRevive-Setup-%s.exe` (installer, recommended) or `FileRevive-win-x64.zip` (portable: unzip and run FileRevive.exe). No .NET needed.\n' "$V" >> notes.md
+          for f in dist/FileRevive-win-x64.zip "dist/FileRevive-Setup-$V.exe" dist/SHA256SUMS.txt; do [ -s "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
           (cd dist && tr -d '\r' < SHA256SUMS.txt | sha256sum --check --ignore-missing --strict -)
           cat notes.md
       - name: Create the release
@@ -159,7 +161,7 @@ jobs:
           V: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          gh release create "$V" --draft --title "ByteRelic $V" --notes-file notes.md --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
-            dist/ByteRelic-win-x64.zip "dist/ByteRelic-Setup-$V.exe" dist/SHA256SUMS.txt
+          gh release create "$V" --draft --title "FileRevive $V" --notes-file notes.md --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
+            dist/FileRevive-win-x64.zip "dist/FileRevive-Setup-$V.exe" dist/SHA256SUMS.txt
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$V\") | .id" | head -1)
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=true --jq '"Published " + .tag_name'
