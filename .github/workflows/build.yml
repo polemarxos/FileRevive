@@ -96,6 +96,25 @@ jobs:
           $files = @(Get-Item dist/FileRevive-win-x64.zip) + @(Get-Item "dist/FileRevive-Setup-$v.exe") + @(Get-Item dist/clean/FileRevive.exe)
           $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
           Get-Content dist/SHA256SUMS.txt
+      - name: Install, run and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-Item "dist/FileRevive-Setup-${{ steps.ver.outputs.version }}.exe").FullName
+          $exe = "$env:ProgramFiles\FileRevive\FileRevive.exe"
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -or -not (Test-Path $exe)) { throw "Setup failed: $($p.ExitCode)" }
+          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\FileRevive\FileRevive.lnk")) { throw 'No Start menu entry' }
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 12
+          $app.Refresh()
+          if ($app.HasExited) { throw "The app closed by itself: $($app.ExitCode)" }
+          "Running: $($app.MainWindowTitle)"
+          $app.Kill(); $app.WaitForExit()
+          Start-Process "$env:ProgramFiles\FileRevive\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          Start-Sleep 4
+          if (Test-Path $exe) { throw 'The app is still there after the uninstall' }
+          'Installed, ran and uninstalled'
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
