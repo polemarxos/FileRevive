@@ -92,25 +92,42 @@ Public Class ResultsView
 
     Public Sub Clear()
         _preview.Display(Nothing)
+        _turn += 1
+        _loading = False
+        _list.SetCount(0)
         _files = New List(Of FoundFile)
         _shown = New List(Of FoundFile)
-        _list.SetCount(0)
     End Sub
 
     Public Sub Fill(job As ScanJob, place_ As Place)
         _job = job
         _place = place_
-        _files = job.Files()
+        Fill(job.Files())
+        If job.Notes.Count > 0 Then BeginInvoke(Sub() AskDialog.Tell(FindForm(), Tr("About this search"), String.Join(vbLf & vbLf, job.Notes)))
+    End Sub
+
+    Friend Sub Fill(files As List(Of FoundFile))
+        _files = files
+        _wanted = Nothing
+        ' the latest deletions first, when their times are known
+        _list.SortColumn = If(files.Any(Function(f) f.DeletedAt.HasValue), 3, 4)
+        _list.Descending = False
         _kind.Value = ""
         _kind.Text = KindChoices()(0).Value
         _search.Value = ""
         _typing.Stop()
         Refill()
-        If job.Notes.Count > 0 Then BeginInvoke(Sub() AskDialog.Tell(FindForm(), Tr("About this search"), String.Join(vbLf & vbLf, job.Notes)))
     End Sub
 
+    Private _wanted As FoundFile
     Public Sub Reveal(f As FoundFile)
+        If _loading Then
+            _wanted = f
+            Return
+        End If
+        _wanted = Nothing
         If Not _shown.Contains(f) Then
+            _list.SetCount(0)
             _shown.Insert(0, f)
             _list.SetCount(_shown.Count)
         End If
@@ -124,6 +141,13 @@ Public Class ResultsView
     Friend Function ShownForTest() As List(Of FoundFile)
         Return _shown.ToList()
     End Function
+    Friend Sub SortForTest(column As Integer)
+        _list.SortColumn = column
+        Refill()
+    End Sub
+    Friend Sub SearchForTest(text_ As String)
+        _search.Value = text_
+    End Sub
     Friend Sub RefreshForTest()
         _list.Invalidate()
         ShowStatus()
@@ -132,8 +156,7 @@ Public Class ResultsView
     Private Function KindChoices() As List(Of KeyValuePair(Of String, String))
         Dim out As New List(Of KeyValuePair(Of String, String)) From {KeyValuePair.Create("", Tr("All kinds"))}
         For Each k In [Enum].GetValues(Of Kind)()
-            Dim n = _files.Where(Function(f) f.Kind = k AndAlso IsAllowed(f)).Count()
-            out.Add(KeyValuePair.Create(CInt(k).ToString(), Words.OfKind(k) & " (" & Fmt.Number(n) & ")"))
+            out.Add(KeyValuePair.Create(CInt(k).ToString(), Words.OfKind(k) & " (" & Fmt.Number(_counts(CInt(k))) & ")"))
         Next
         Return out
     End Function
@@ -157,24 +180,72 @@ Public Class ResultsView
         m.Show(_filter, New Point(0, _filter.Height))
     End Sub
 
-    Private Sub Refill()
+    Private _turn As Integer
+    Private _counts As Integer() = New Integer(5) {}
+    Private _loading As Boolean
+    Friend ReadOnly Property IsLoading As Boolean
+        Get
+            Return _loading
+        End Get
+    End Property
+
+    ''' <summary>Filters and sorts away from the window: a system drive easily has more than a million deleted entries.</summary>
+    Private Async Sub Refill()
+        _turn += 1
+        Dim turn = _turn, files = _files, column = _list.SortColumn, down = _list.Descending
         Dim words_ = _search.Value.Split(" "c, StringSplitOptions.RemoveEmptyEntries), kind_ = If(_kind.Value = "", -1, Integer.Parse(_kind.Value))
-        Dim list = _files.Where(Function(f) IsAllowed(f) AndAlso (kind_ < 0 OrElse CInt(f.Kind) = kind_) AndAlso
-                                    words_.All(Function(w) f.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) OrElse f.Folder.Contains(w, StringComparison.CurrentCultureIgnoreCase)))
-        Dim down = _list.Descending, byName = StringComparer.CurrentCultureIgnoreCase
-        Select Case _list.SortColumn
-            Case 0 : list = If(down, list.OrderByDescending(Function(f) f.Name, byName), list.OrderBy(Function(f) f.Name, byName))
-            Case 1 : list = If(down, list.OrderByDescending(Function(f) f.Folder, byName), list.OrderBy(Function(f) f.Folder, byName)).ThenBy(Function(f) f.Name, byName)
-            Case 2 : list = If(down, list.OrderByDescending(Function(f) f.Size), list.OrderBy(Function(f) f.Size))
-            Case 3 : list = If(down, list.OrderBy(Function(f) If(f.DeletedAt, Date.MinValue)), list.OrderByDescending(Function(f) If(f.DeletedAt, Date.MinValue)))
-            Case Else : list = If(down, list.OrderByDescending(Function(f) f.State).ThenByDescending(Function(f) f.Reused), list.OrderBy(Function(f) f.State).ThenBy(Function(f) f.Reused)).ThenBy(Function(f) f.Method).ThenBy(Function(f) f.Folder, byName).ThenBy(Function(f) f.Name, byName)
-        End Select
-        _shown = list.ToList()
+        _loading = True
+        If files.Count > 100000 Then _status.Say(Tr("Sorting {0} files...", Fmt.Number(files.Count)), Color.Empty)
+        Dim done = Await Task.Run(Function() Arrange_(files, words_, kind_, column, down))
+        If turn <> _turn OrElse IsDisposed Then Return
+        _loading = False
+        _counts = done.Counts
+        ' first empty, then the new rows: the list must never ask for a row that is not there any more
+        _list.SetCount(0)
+        _shown = done.Files
+        _list.ShowColumn(3, _shown.Any(Function(f) f.DeletedAt.HasValue))
         _list.SetCount(_shown.Count)
         If _shown.Count > 0 Then _list.EnsureVisible(0)
         _preview.Display(Nothing)
         ShowStatus()
+        If _wanted IsNot Nothing Then Reveal(_wanted)
     End Sub
+
+    Private Shared Function Arrange_(files As List(Of FoundFile), words_ As String(), kind_ As Integer, column As Integer, down As Boolean) As (Files As List(Of FoundFile), Counts As Integer())
+        Dim counts(5) As Integer, out As New List(Of FoundFile)
+        For Each f In files
+            If Not IsAllowed(f) Then Continue For
+            counts(CInt(f.Kind)) += 1
+            If kind_ >= 0 AndAlso CInt(f.Kind) <> kind_ Then Continue For
+            If words_.Length > 0 AndAlso Not words_.All(Function(w) f.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) OrElse f.Folder.Contains(w, StringComparison.CurrentCultureIgnoreCase)) Then Continue For
+            out.Add(f)
+        Next
+        ' comparing by the rules of a language takes many times longer
+        Dim by As StringComparer = If(out.Count > 100000, StringComparer.OrdinalIgnoreCase, StringComparer.CurrentCultureIgnoreCase)
+        Dim compare As Comparison(Of FoundFile)
+        Select Case column
+            Case 0 : compare = Function(a, b) by.Compare(a.Name, b.Name)
+            Case 1 : compare = Function(a, b)
+                                   Dim c = by.Compare(a.Folder, b.Folder)
+                                   Return If(c <> 0, c, by.Compare(a.Name, b.Name))
+                               End Function
+            Case 2 : compare = Function(a, b) a.Size.CompareTo(b.Size)
+            Case 3 : compare = Function(a, b)
+                                   Dim c = Date.Compare(If(b.DeletedAt, Date.MinValue), If(a.DeletedAt, Date.MinValue))
+                                   Return If(c <> 0, c, CInt(a.State).CompareTo(CInt(b.State)))
+                               End Function
+            Case Else : compare = Function(a, b)
+                                      Dim c = CInt(a.State).CompareTo(CInt(b.State))
+                                      If c = 0 Then c = a.Reused.CompareTo(b.Reused)
+                                      If c = 0 Then c = CInt(a.Method).CompareTo(CInt(b.Method))
+                                      If c = 0 Then c = by.Compare(a.Folder, b.Folder)
+                                      Return If(c <> 0, c, by.Compare(a.Name, b.Name))
+                                  End Function
+        End Select
+        out.Sort(compare)
+        If down Then out.Reverse()
+        Return (out, counts)
+    End Function
 
     Private Function Cells(i As Integer) As String()
         Dim f = _shown(i)
@@ -281,7 +352,7 @@ Public Class ResultsView
 
     Protected Overrides Sub OnLayout(e As LayoutEventArgs)
         If _foot Is Nothing Then Return
-        Dim pad = Px(20), w = ClientSize.Width - pad * 2, h = Px(38), side = Math.Min(Px(250), w \ 4), y = pad
+        Dim pad = Px(20), w = ClientSize.Width - pad * 2, h = Px(38), side = Math.Clamp(CInt(w * 0.32), Px(250), Px(520)), y = pad
         ' the search field gives way first in a narrow window
         _search.Width = Math.Clamp(w - Px(620), Px(140), Px(300))
         _top.SetBounds(pad, y, w, h) : y += h + Px(14)
@@ -296,139 +367,6 @@ Public Class ResultsView
         _preview.Visible = room
         _list.SetBounds(pad, y, If(room, w - side - Px(14), w), listHeight)
         _preview.SetBounds(pad + w - side, y, side, listHeight)
-    End Sub
-End Class
-
-''' <summary>A look at one file: the picture, the first lines of a text, or the first bytes.</summary>
-Public Class PreviewPane
-    Inherits Panel
-    Private ReadOnly _picture As New PictureBox With {.SizeMode = PictureBoxSizeMode.Zoom}
-    Private ReadOnly _text As New TextLine("", New Font("Consolas", 9.0F * Theme.Extra))
-    Private ReadOnly _name As New TextLine("", Theme.Bold), _facts As New TextLine("", Theme.Small, True)
-    Private _file As FoundFile
-    Private _turn As Integer
-
-    Public Sub New()
-        DoubleBuffered = True
-        SetStyle(ControlStyles.ResizeRedraw, True)
-        BackColor = Theme.Back
-        _picture.BackColor = Theme.Surface
-        _text.BackColor = Theme.Surface
-        _name.BackColor = Theme.Surface
-        _facts.BackColor = Theme.Surface
-        Controls.AddRange({_picture, _text, _name, _facts})
-        Display(Nothing)
-    End Sub
-
-    ''' <summary>For the self-test: what is really there.</summary>
-    Friend Function StateForTest() As String
-        Dim b = TryCast(_picture.Image, Bitmap)
-        Return If(b Is Nothing, "no picture", b.Width & "x" & b.Height & " " & b.GetPixel(b.Width \ 2, b.Height \ 2).ToString()) & " " & _picture.Bounds.ToString() & " text " & _text.Visible & " " & _text.Text.Length & " " & _text.Bounds.ToString()
-    End Function
-
-    Protected Overrides Sub OnPaintBackground(e As PaintEventArgs)
-        MyBase.OnPaintBackground(e)
-        FillRound(e.Graphics, New RectangleF(0.5F, 0.5F, Width - 1.5F, Height - 1.5F), Px(10), Theme.Surface, Theme.Line)
-    End Sub
-
-    Public Async Sub Display(f As FoundFile)
-        _file = f
-        _turn += 1
-        Dim turn = _turn, old = _picture.Image
-        _picture.Image = Nothing
-        old?.Dispose()
-        _picture.Visible = False
-        _text.Visible = False
-        If f Is Nothing Then
-            _name.Say(Tr("Preview"))
-            _facts.Say(Tr("Click a file to see it before you save it."))
-            Place()
-            Return
-        End If
-        _name.Say(f.Name)
-        Dim lines As New List(Of String) From {Fmt.Bytes(f.Size) & " · " & Words.OfState(f), Tr("Found by: {0}", Words.OfMethod(f.Method)), Tr("Folder: {0}", ResultsView.FolderText(f))}
-        If f.Modified.HasValue Then lines.Add(If(f.Method = Method.Contents, Tr("Taken: {0}", f.Modified.Value.ToString("g")), Tr("Changed: {0}", f.Modified.Value.ToLocalTime().ToString("g"))))
-        If f.DeletedAt.HasValue Then lines.Add(Tr("Deleted: {0}", f.DeletedAt.Value.ToLocalTime().ToString("g")))
-        If f.Extents.Length > 1 Then lines.Add(Tr("In {0} pieces", Fmt.Number(f.Extents.Length)))
-        If f.Encrypted Then lines.Add(Tr("Encrypted by Windows (EFS): only its owner can open it"))
-        _facts.Say(String.Join(vbLf, lines))
-        Place()
-        Dim shown As (Picture As Image, Text As String) = (Nothing, "")
-        Try
-            shown = Await Task.Run(Function() Load_(f))
-        Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is ObjectDisposedException
-        End Try
-        If turn <> _turn OrElse IsDisposed Then
-            shown.Picture?.Dispose()
-            Return
-        End If
-        _picture.Image = shown.Picture
-        _picture.Visible = shown.Picture IsNot Nothing
-        _text.Text = shown.Text
-        _text.Visible = shown.Picture Is Nothing AndAlso shown.Text <> ""
-        Place()
-    End Sub
-
-    Private Shared Function Load_(f As FoundFile) As (Image, String)
-        If f.State = State.Lost OrElse f.Size = 0 Then Return (Nothing, "")
-        If {"jpg", "jpeg", "jfif", "png", "gif", "bmp", "tif", "tiff", "ico"}.Contains(f.Ext) AndAlso f.Size < 80000000 Then
-            Try
-                Using s = f.Open(), m As New MemoryStream()
-                    s.CopyTo(m)
-                    m.Position = 0
-                    Using full = Image.FromStream(m)
-                        Turn(full)
-                        Dim k = Math.Min(1.0, 700.0 / Math.Max(full.Width, full.Height))
-                        Return (New Bitmap(full, New Size(Math.Max(1, CInt(full.Width * k)), Math.Max(1, CInt(full.Height * k)))), "")
-                    End Using
-                End Using
-            Catch ex As Exception When TypeOf ex Is ArgumentException OrElse TypeOf ex Is OutOfMemoryException OrElse TypeOf ex Is Runtime.InteropServices.ExternalException
-                Return (Nothing, Tr("This picture is damaged."))
-            End Try
-        End If
-        Dim head = f.Head(1024)
-        If head.Length = 0 Then Return (Nothing, "")
-        Dim odd = 0
-        For Each b In head
-            If b < 32 AndAlso b <> 9 AndAlso b <> 10 AndAlso b <> 13 Then odd += 1
-        Next
-        If odd = 0 Then
-            Dim text_ = System.Text.Encoding.UTF8.GetString(head)
-            If text_.Contains(ChrW(&HFFFD)) AndAlso text_.IndexOf(ChrW(&HFFFD)) < text_.Length - 3 Then text_ = System.Text.Encoding.Latin1.GetString(head)
-            Return (Nothing, text_)
-        End If
-        Dim out As New System.Text.StringBuilder()
-        For i = 0 To Math.Min(head.Length, 96) - 1 Step 6
-            Dim n = Math.Min(6, head.Length - i)
-            out.Append(String.Join(" ", head.AsSpan(i, n).ToArray().Select(Function(b) b.ToString("X2"))).PadRight(19))
-            out.Append(New String(head.AsSpan(i, n).ToArray().Select(Function(b) If(b >= 32 AndAlso b < 127, ChrW(b), "."c)).ToArray())).Append(vbLf)
-        Next
-        Return (Nothing, out.ToString().TrimEnd())
-    End Function
-
-    ''' <summary>Photos taken with the phone upright.</summary>
-    Private Shared Sub Turn(i As Image)
-        If Not i.PropertyIdList.Contains(&H112) Then Return
-        Dim v = i.GetPropertyItem(&H112).Value
-        If v Is Nothing OrElse v.Length < 1 Then Return
-        If v(0) = 6 Then i.RotateFlip(RotateFlipType.Rotate90FlipNone)
-        If v(0) = 8 Then i.RotateFlip(RotateFlipType.Rotate270FlipNone)
-        If v(0) = 3 Then i.RotateFlip(RotateFlipType.Rotate180FlipNone)
-    End Sub
-
-    Private Sub Place()
-        Dim pad = Px(16), w = Math.Max(20, Width - pad * 2), y = pad
-        If _picture.Visible Then
-            Dim h = Math.Min(Px(230), Math.Max(Px(60), Height \ 2))
-            _picture.SetBounds(pad, y, w, h) : y += h + Px(12)
-        End If
-        _name.SetBounds(pad, y, w, _name.HeightFor(w)) : y += _name.Height + Px(4)
-        _facts.SetBounds(pad, y, w, Math.Max(1, Math.Min(_facts.HeightFor(w), Height - y - Px(4)))) : y += _facts.Height + Px(12)
-        If _text.Visible Then _text.SetBounds(pad, y, w, Math.Max(1, Height - y - pad))
-    End Sub
-    Protected Overrides Sub OnClientSizeChanged(e As EventArgs)
-        MyBase.OnClientSizeChanged(e)
-        If _facts IsNot Nothing Then Place()
     End Sub
 End Class
 

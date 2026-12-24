@@ -84,7 +84,9 @@ Public Class HistoryPage
             Case Else : list = list.OrderBy(Function(d) If(d.File Is Nothing, 9, CInt(d.File.State)))
         End Select
         If _list.Descending Then list = list.Reverse()
-        _shown = list.ToList()
+        Dim rows = list.ToList()
+        _list.SetCount(0)
+        _shown = rows
         _title.Say(Tr("{0} deletions", Fmt.Number(_all.Count)))
         _list.SetCount(_shown.Count)
     End Sub

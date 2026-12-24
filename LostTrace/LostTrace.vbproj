@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>LostTrace</RootNamespace>
     <AssemblyName>LostTrace</AssemblyName>
@@ -13,16 +13,25 @@
     <RemoveIntegerChecks>true</RemoveIntegerChecks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>0.1.1</Version>
+    <Version>0.2.0</Version>
     <Product>LostTrace</Product>
     <Description>LostTrace - recovers deleted files</Description>
     <NoWarn>$(NoWarn);WFO1000;BC42358</NoWarn>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
+    <!-- the symbol files of the drawing library are larger than the whole app -->
+    <PackageReference Include="Svg.Skia" Version="6.0.0" />
     <PackageReference Include="System.Management" Version="10.0.0" />
   </ItemGroup>
+
+  <Target Name="NoSymbolFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

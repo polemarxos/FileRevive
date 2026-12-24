@@ -261,6 +261,10 @@ Public Module Theme
                     g.DrawLine(p, 4.5F, 17, 19.5F, 17)
                     g.DrawLine(p, 12, 3.2F, 12, 5.5F)
                     g.DrawArc(p, 9.8F, 17.5F, 4.4F, 3.6F, 0, 180)
+                Case "play"
+                    g.FillPolygon(b, {New PointF(7, 4.5F), New PointF(19.5F, 12), New PointF(7, 19.5F)})
+                Case "stop"
+                    g.FillPath(b, Round(New RectangleF(5.5F, 5.5F, 13, 13), 2))
                 Case "search"
                     g.DrawEllipse(p, 4, 4, 11.5F, 11.5F) : g.DrawLine(p, 14, 14, 20, 20)
                 Case "clock"

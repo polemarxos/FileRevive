@@ -159,6 +159,69 @@ Public Module SelfTest
         Next
     End Sub
 
+    Private Sub Settle(page_ As RecoverPage)
+        Dim w = Stopwatch.StartNew()
+        Do
+            Pause(50)
+        Loop While page_.Results.IsLoading AndAlso w.Elapsed.TotalSeconds < 120
+        Pause(150)
+    End Sub
+
+    <Runtime.InteropServices.DllImport("user32.dll")>
+    Private Function SendMessage(hWnd As IntPtr, message As Integer, w As IntPtr, l As IntPtr) As IntPtr
+    End Function
+
+    ''' <summary>As many files as a real system drive has, and the messages that once broke the list.</summary>
+    Private Sub Crowd(page_ As RecoverPage)
+        Dim files As New List(Of FoundFile), r As New Random(1), exts = {"jpg", "docx", "dll", "tmp", "mp4", "txt", "zip"}, now_ = Date.UtcNow
+        For i = 0 To 1299999
+            files.Add(New FoundFile With {.Name = "file" & r.Next() & "." & exts(i Mod 7), .Folder = If(i Mod 3 = 0, "Windows\WinSxS\", "Users\Maria\") & "folder" & (i Mod 5000), .Size = r.Next(), .State = CType(i Mod 4, State),
+                                          .Reused = If(i Mod 4 = 2, 0.5, 0), .DeletedAt = If(i Mod 5 = 0, now_.AddMinutes(-i), CType(Nothing, Date?)), .Resident = {}})
+        Next
+        Dim view = page_.Results, list = All(Of DataList)(view).First(), w = Stopwatch.StartNew()
+        view.Fill(files)
+        Dim blocked = w.ElapsedMilliseconds
+        Settle(page_)
+        Check("1.3 million files", list.VirtualListSize > 400000, $"{list.VirtualListSize} shown, ready after {w.ElapsedMilliseconds} ms, window busy {blocked} ms")
+        Dim longest = 0L
+        For column = 0 To 4
+            w.Restart()
+            view.SortForTest(column)
+            longest = Math.Max(longest, w.ElapsedMilliseconds)
+            Settle(page_)
+        Next
+        Check("sorting does not hold the window", longest < 300, longest & " ms")
+        list.SelectedIndices.Add(list.VirtualListSize - 1)
+        list.EnsureVisible(list.VirtualListSize - 1)
+        Pause(100)
+        ' NMLISTVIEW: a drag that starts on no row, a change of all rows, rows that are gone
+        Dim data = Runtime.InteropServices.Marshal.AllocHGlobal(80), sent = 0
+        For Each code In {-109, -111, -101}
+            For Each row In {-1, list.VirtualListSize, list.VirtualListSize - 1}
+                For Each states In {(&H1000, 0), (0, &H2000), (2, 0), (0, 2)}
+                    Runtime.InteropServices.Marshal.Copy(New Byte(79) {}, 0, data, 80)
+                    Runtime.InteropServices.Marshal.WriteInt32(data, 16, code)
+                    Runtime.InteropServices.Marshal.WriteInt32(data, 24, row)
+                    Runtime.InteropServices.Marshal.WriteInt32(data, 32, states.Item1)
+                    Runtime.InteropServices.Marshal.WriteInt32(data, 36, states.Item2)
+                    Runtime.InteropServices.Marshal.WriteInt32(data, 40, 8)
+                    SendMessage(list.Handle, &H204E, IntPtr.Zero, data)
+                    sent += 1
+                Next
+            Next
+        Next
+        Runtime.InteropServices.Marshal.FreeHGlobal(data)
+        Check("odd messages of Windows", True, sent.ToString())
+        ' a much shorter list while the last row is chosen
+        view.SearchForTest("file12345")
+        Pause(400)
+        Settle(page_)
+        Check("filter", list.VirtualListSize < 10000, list.VirtualListSize.ToString())
+        view.SearchForTest("")
+        Pause(400)
+        Settle(page_)
+    End Sub
+
     Private Sub Screens(image_ As String, language_ As String, look As Integer, known As String)
         Dim tag = language_ & If(look = 1, "-light-", "-dark-")
         Lang.Init(language_)
@@ -188,7 +251,12 @@ Public Module SelfTest
         page_.UseImage(image_)
         Dim job = page_.Start(New Place With {.Image = image_, .Title = Path.GetFileName(image_)})
         Wait(job)
-        Pause(200)
+        Settle(page_)
+        If language_ = "el" AndAlso look = 1 Then
+            Crowd(page_)
+            Wait(page_.Start(New Place With {.Image = image_, .Title = Path.GetFileName(image_)}))
+            Settle(page_)
+        End If
         Dim list = All(Of DataList)(page_).First()
         Check(tag & "files found", list.VirtualListSize > 5, list.VirtualListSize.ToString())
         Dim shown = page_.Results.ShownForTest()
@@ -201,11 +269,30 @@ Public Module SelfTest
         Pause(600)
         Check(tag & "preview of a photo", Not All(Of PreviewPane)(f).First().StateForTest().StartsWith("no picture"), All(Of PreviewPane)(f).First().StateForTest())
         Picture(f, tag & "3-results")
-        Dim other = shown.FirstOrDefault(Function(x) x.Kind = Kind.Archive)
-        If other IsNot Nothing Then page_.Reveal(other)
-        Pause(300)
-        Check(tag & "preview of bytes", All(Of PreviewPane)(f).First().StateForTest().Contains("text True"), All(Of PreviewPane)(f).First().StateForTest())
-        Picture(f, tag & "4-bytes")
+        For Each x In shown.Where(Function(y) y.Name <> photo?.Name).GroupBy(Function(y) y.Ext).Select(Function(g) g.First()).ToList()
+            page_.Reveal(x)
+            Dim pane = All(Of PreviewPane)(f).First(), w = Stopwatch.StartNew()
+            Do
+                Pause(100)
+            Loop While pane.IsLoading AndAlso w.Elapsed.TotalSeconds < 30
+            _lines.Add("      preview " & x.Ext & ": " & pane.StateForTest() & " " & PreviewLoader.LastProblem)
+            PreviewLoader.LastProblem = ""
+            If look = 1 AndAlso language_ = "en" OrElse x.Ext = "mp4" Then Picture(f, tag & "4-preview-" & x.Ext)
+        Next
+        If look = 1 AndAlso language_ = "en" Then
+            Dim pane = All(Of PreviewPane)(f).First(), movie = If(shown.FirstOrDefault(Function(y) y.Ext = "avi"), shown.FirstOrDefault(Function(y) y.Ext = "mp4"))
+            If movie IsNot Nothing Then
+                page_.Reveal(movie)
+                Settle(page_)
+                Pause(1500)
+                Dim before = pane.StateForTest()
+                pane.PlayForTest()
+                Pause(2500)
+                Picture(f, tag & "4-playing")
+                _lines.Add("      playing: " & before & " -> " & pane.StateForTest())
+                pane.PlayForTest()
+            End If
+        End If
         If look = 1 Then
             Dim target = Path.Combine(_out, "saved-" & language_)
             If Directory.Exists(target) Then Directory.Delete(target, True)

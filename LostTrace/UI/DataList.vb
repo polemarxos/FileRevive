@@ -1,6 +1,7 @@
 Imports System.Collections.Generic
 Imports System.Drawing
 Imports System.Linq
+Imports System.Runtime.InteropServices
 Imports System.Windows.Forms
 
 ''' <summary>One column of a DataList.</summary>
@@ -9,6 +10,7 @@ Public Class ListColumn
     Public Property Width As Integer
     Public Property Right As Boolean
     Public Property Fill As Double
+    Public Property Hidden As Boolean
     Public Sub New(title_ As String, width_ As Integer, Optional right_ As Boolean = False, Optional fill_ As Double = 0)
         Title = title_
         Width = Px(width_)
@@ -54,7 +56,8 @@ Public Class DataList
     End Sub
 
     Public Sub SetCount(n As Integer)
-        SelectedIndices.Clear()
+        If VirtualListSize > 0 Then SelectedIndices.Clear()
+        _count = n
         VirtualListSize = n
         Fit()
         Invalidate()
@@ -65,15 +68,49 @@ Public Class DataList
     End Function
 
     Protected Overrides Sub OnRetrieveVirtualItem(e As RetrieveVirtualItemEventArgs)
-        e.Item = New ListViewItem(Cells(e.ItemIndex))
+        ' Windows can still ask for rows of the list as it was a moment ago
+        If e.ItemIndex >= 0 AndAlso e.ItemIndex < _count Then
+            e.Item = New ListViewItem(Cells(e.ItemIndex))
+        Else
+            e.Item = New ListViewItem(_columns.Select(Function(c) "").ToArray())
+        End If
+    End Sub
+    Private _count As Integer
+
+    Private Const Notify As Integer = &H204E          ' WM_REFLECT + WM_NOTIFY
+    ''' <summary>
+    ''' In a virtual list Windows reports changes of "all rows" as row -1, and a drag can start on no row at all. Windows Forms
+    ''' then looks for that row and fails (ArgumentOutOfRangeException), so these messages are taken care of here.
+    ''' </summary>
+    Protected Overrides Sub WndProc(ByRef m As Message)
+        If m.Msg = Notify AndAlso m.LParam <> IntPtr.Zero Then
+            Select Case Marshal.ReadInt32(m.LParam, 16)
+                Case -109, -111 : Return                         ' dragging rows is not used
+                Case -101                                        ' a row changed: NMLISTVIEW
+                    Dim row = Marshal.ReadInt32(m.LParam, 24)
+                    If row < -1 OrElse row >= VirtualListSize Then Return
+                    ' the bits of Windows' own tick boxes, which are not used either
+                    For Each at In {32, 36}
+                        Marshal.WriteInt32(m.LParam, at, Marshal.ReadInt32(m.LParam, at) And Not &HF000)
+                    Next
+            End Select
+        End If
+        MyBase.WndProc(m)
+    End Sub
+
+    ''' <summary>A column with nothing in it gives its place to the others.</summary>
+    Public Sub ShowColumn(index As Integer, on_ As Boolean)
+        If _columns(index).Hidden <> on_ Then Return
+        _columns(index).Hidden = Not on_
+        Fit()
     End Sub
 
     Private Sub Fit()
         If _fitting OrElse _columns Is Nothing OrElse Columns.Count <> _columns.Length Then Return
         _fitting = True
-        Dim left_ = ClientSize.Width - _columns.Where(Function(c) c.Fill = 0).Sum(Function(c) c.Width), used = 0, last = -1
+        Dim left_ = ClientSize.Width - _columns.Where(Function(c) c.Fill = 0 AndAlso Not c.Hidden).Sum(Function(c) c.Width), used = 0, last = -1
         For i = 0 To _columns.Length - 1
-            Dim w = If(_columns(i).Fill = 0, _columns(i).Width, Math.Max(_columns(i).Width, CInt(left_ * _columns(i).Fill)))
+            Dim w = If(_columns(i).Hidden, 0, If(_columns(i).Fill = 0, _columns(i).Width, Math.Max(_columns(i).Width, CInt(left_ * _columns(i).Fill))))
             If _columns(i).Fill > 0 Then last = i
             If Columns(i).Width <> w Then Columns(i).Width = w
             used += w
@@ -95,7 +132,7 @@ Public Class DataList
     Protected Overrides Sub OnMouseDown(e As MouseEventArgs)
         If TickOf IsNot Nothing AndAlso e.Button = MouseButtons.Left AndAlso e.X < Px(34) Then
             Dim hit = HitTest(e.Location)
-            If hit.Item IsNot Nothing Then
+            If hit.Item IsNot Nothing AndAlso hit.Item.Index >= 0 AndAlso hit.Item.Index < _count Then
                 RaiseEvent Ticked({hit.Item.Index})
                 Invalidate()
                 Return
@@ -137,7 +174,7 @@ Public Class DataList
     End Sub
     Protected Overrides Sub OnDrawSubItem(e As DrawListViewSubItemEventArgs)
         Dim row = e.ItemIndex, g = e.Graphics
-        If row < 0 OrElse row >= VirtualListSize Then Return
+        If row < 0 OrElse row >= _count OrElse _columns(e.ColumnIndex).Hidden Then Return
         Using b As New SolidBrush(If(SelectedIndices.Contains(row), Theme.AccentSoft, Theme.Surface))
             g.FillRectangle(b, e.Bounds)
         End Using

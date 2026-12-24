@@ -14,6 +14,8 @@ Recovers deleted files on Windows, in Greek and English. VB.NET (.NET 10), light
 | Old lists of files and partitions | files with names from before a quick format |
 | Disk copy | an image of a whole disk with its SHA-256, reading around bad sectors |
 
+The preview on the right shows pictures (also WebP, SVG, HEIC and camera raw), plays video and sound, and shows the first page of a PDF, the text of Office documents and the contents of a zip. It reads straight from the disk and never makes temporary files, so it cannot overwrite what is still to be found.
+
 Every file is checked before it is listed: whether other files use its place, whether its contents fit its type, and whether an SSD has erased it. Saved files come with a CSV list of their SHA-256.
 
 **What it cannot do:** bring back data that was overwritten or that an SSD erased after the deletion (TRIM). BitLocker: search the unlocked drive letter, not the whole disk.
@@ -26,6 +28,8 @@ dotnet publish LostTrace -c Release -r win-x64 --self-contained true -p:PublishS
 ```
 
 `tests/images` holds small disk images with deleted files; `tests/make_images.py` makes them (Linux, needs ntfs-3g, mtools and exfat-fuse).
+
+Pictures are drawn with [SkiaSharp](https://github.com/mono/SkiaSharp) and [Svg.Skia](https://github.com/wieslawsoltes/Svg.Skia) (MIT); video, sound, HEIC and PDF use the codecs of Windows.
 
 ## Licence
 

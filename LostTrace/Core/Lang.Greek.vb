@@ -3,6 +3,18 @@ Imports System.Collections.Generic
 Partial Public Module Lang
     ''' <summary>English text in the code -> Greek. A test checks that nothing is missing or left over.</summary>
     Private ReadOnly Greek As New Dictionary(Of String, String) From {
+        {"Sorting {0} files...", "Ταξινόμηση αρχείων: {0}..."},
+        {"Nothing is left to show.", "Δεν έμεινε τίποτα για προβολή."},
+        {"The file is empty.", "Το αρχείο είναι άδειο."},
+        {"Parts of it may be wrong or missing.", "Κάποια κομμάτια μπορεί να λείπουν ή να είναι λάθος."},
+        {"Too damaged to show. These are its first bytes:", "Πολύ χαλασμένο για προβολή. Αυτά είναι τα πρώτα του bytes:"},
+        {"Windows cannot show this one: it is damaged, or a codec is missing. These are its first bytes:", "Τα Windows δεν μπορούν να το δείξουν: είναι χαλασμένο ή λείπει κάποιο codec. Αυτά είναι τα πρώτα του bytes:"},
+        {"A part of the picture is missing.", "Λείπει ένα μέρος της εικόνας."},
+        {"Page 1 of {0}", "Σελίδα 1 από {0}"},
+        {"{0} files inside:", "Περιέχει {0} αρχεία:"},
+        {"Play", "Αναπαραγωγή"},
+        {"Stop", "Διακοπή"},
+        {"Opening...", "Άνοιγμα..."},
         {"(found by contents)", "(βρέθηκε από το περιεχόμενο)"},
         {"1. Do not touch the original", "1. Μην αγγίζεις το πρωτότυπο"},
         {"2. The list of files", "2. Ο κατάλογος αρχείων"},
@@ -176,7 +188,6 @@ Partial Public Module Lang
         {"This drive is not available.", "Ο δίσκος δεν είναι διαθέσιμος."},
         {"This is an SSD that erases deleted files by itself, usually within minutes. Snapshots and very recent deletions have the best chance.", "Αυτός είναι SSD που σβήνει μόνος του τα διαγραμμένα, συνήθως μέσα σε λίγα λεπτά. Τις καλύτερες πιθανότητες έχουν τα στιγμιότυπα και οι πολύ πρόσφατες διαγραφές."},
         {"This is the drive the files were deleted from. Saving there can overwrite the very files you are looking for.", "Από αυτόν τον δίσκο διαγράφηκαν τα αρχεία. Αν αποθηκεύσεις εκεί, μπορεί να γραφτούν από πάνω τα ίδια τα αρχεία που ψάχνεις."},
-        {"This picture is damaged.", "Η εικόνα είναι χαλασμένη."},
         {"This version has no file for updating. Download it from the web page instead.", "Αυτή η έκδοση δεν έχει αρχείο ενημέρωσης. Κατέβασέ την από τη σελίδα."},
         {"Tick the files you want back.", "Τσέκαρε όσα αρχεία θέλεις πίσω."},
         {"Try the deep search.", "Δοκίμασε τη βαθιά αναζήτηση."},

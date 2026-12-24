@@ -85,15 +85,22 @@ Public Class FoundFile
     ''' <summary>Files of Windows and programs, which nobody looks for: hidden in the list at first.</summary>
     Public ReadOnly Property IsSystem As Boolean
         Get
-            If Method = Method.Contents Then Return False
-            Dim f = Folder & "\"
-            For Each s In {"Windows\", "Windows.old\", "Program Files\", "Program Files (x86)\", "ProgramData\", "$Extend\", "System Volume Information\", "$WinREAgent\", "$Windows.~", "Recovery\"}
-                If f.StartsWith(s, StringComparison.OrdinalIgnoreCase) Then Return True
-            Next
-            Return f.Contains("\AppData\", StringComparison.OrdinalIgnoreCase) OrElse f.Contains("\$RmMetadata\", StringComparison.OrdinalIgnoreCase) OrElse
-                   (Name.StartsWith("$I", StringComparison.Ordinal) AndAlso f.StartsWith("$Recycle.Bin", StringComparison.OrdinalIgnoreCase)) OrElse Ext = "tmp"
+            ' asked again and again for a million files
+            If _system = 0 Then _system = If(LooksLikeSystem(), CByte(1), CByte(2))
+            Return _system = 1
         End Get
     End Property
+    Private _system As Byte
+    Private Shared ReadOnly SystemFolders As String() = {"Windows\", "Windows.old\", "Program Files\", "Program Files (x86)\", "ProgramData\", "$Extend\", "System Volume Information\", "$WinREAgent\", "$Windows.~", "Recovery\"}
+    Private Function LooksLikeSystem() As Boolean
+        If Method = Method.Contents Then Return False
+        Dim f = Folder & "\"
+        For Each s In SystemFolders
+            If f.StartsWith(s, StringComparison.OrdinalIgnoreCase) Then Return True
+        Next
+        Return f.Contains("\AppData\", StringComparison.OrdinalIgnoreCase) OrElse f.Contains("\$RmMetadata\", StringComparison.OrdinalIgnoreCase) OrElse
+               (Name.StartsWith("$I", StringComparison.Ordinal) AndAlso f.StartsWith("$Recycle.Bin", StringComparison.OrdinalIgnoreCase)) OrElse Ext = "tmp"
+    End Function
 
     Public Function Open() As Stream
         If Resident IsNot Nothing Then Return New MemoryStream(Resident, 0, CInt(Math.Min(Size, Resident.Length)), False)
